@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🏄 FT Surfboards — Configurateur & catalogue technique de planches de surf
+# 🏄 FT Surfboards — Catalogue technique de planches de surf
 
 **Rendre lisible, comparable et commandable un produit artisanal aux dizaines de paramètres techniques.**
 
@@ -17,9 +17,7 @@
 
 > ℹ️ Ce dépôt est une **vitrine** : il ne contient pas le code source (dépôts privés), mais présente le problème métier, l'architecture et la logique de la solution.
 
-<!-- 📸 À COMPLÉTER : capture d'écran "hero" (page d'accueil ou fiche planche en desktop) -->
-<!-- ![Aperçu](docs/images/hero.png) -->
-> 📸 **[IMAGE À AJOUTER]** — `docs/images/hero.png` : capture de la page d'accueil ou d'une fiche planche (desktop, plein écran).
+![Aperçu de la page d'accueil FT Surfboards](docs/images/hero.png)
 
 ---
 
@@ -28,9 +26,10 @@
 1. [Le « Quoi » — le problème métier](#1-le--quoi---le-problème-métier)
 2. [Le « Comment » — architecture](#2-le--comment---architecture)
 3. [La logique métier en détail](#3-la-logique-métier-en-détail)
-4. [Le visuel — la fonctionnalité en action](#4-le-visuel---la-fonctionnalité-en-action)
-5. [Qualité, sécurité & production](#5-qualité-sécurité--production)
-6. [Stack technique](#6-stack-technique)
+4. [Qualité, sécurité & production](#4-qualité-sécurité--production)
+5. [Stack technique](#5-stack-technique)
+
+<!-- Section masquée : [Le visuel — la fonctionnalité en action](#le-visuel---la-fonctionnalité-en-action) -->
 
 ---
 
@@ -51,7 +50,6 @@ Une planche de surf n'est pas un produit « taille unique ». Son comportement d
 
 - 🔤 **Fiches produit illisibles** : des listes de termes techniques (« vee to double concave », « staged rocker ») qui ne parlent qu'aux initiés.
 - ⚖️ **Comparaison impossible** : choisir entre deux modèles demandait d'ouvrir deux onglets et de tout comparer à la main.
-- 📝 **Commandes sur-mesure désorganisées** : les demandes de shape custom arrivaient par mail/téléphone, incomplètes, sans format standard.
 - 🌍 **Clientèle internationale** (Portugal) : le contenu devait exister en anglais et en portugais.
 
 ### La solution
@@ -60,8 +58,7 @@ Une application web complète qui :
 
 1. **Traduit les données techniques en visuels** — schéma du bottom dessiné proportionnellement, profil de rocker, radar de performances, jauges de forme.
 2. **Permet de filtrer et comparer** les planches selon le profil du surfeur (niveau, vague, volume…), avec une comparaison côte à côte.
-3. **Guide la commande sur-mesure** via un configurateur en 11 étapes qui génère un **bon de commande PDF standardisé** pour le shaper.
-4. **Donne au shaper un back-office** pour saisir ses modèles sans toucher au code, avec des règles de validation qui garantissent la cohérence des données.
+3. **Donne au shaper un back-office** pour saisir ses modèles sans toucher au code, avec des règles de validation qui garantissent la cohérence des données, et pour **activer ou désactiver certaines fonctionnalités du site** (vente en ligne…) sans redéploiement.
 
 ---
 
@@ -74,7 +71,7 @@ Application **découplée** : un front SPA et une API REST, déployés séparém
 ```mermaid
 flowchart LR
     subgraph Client["🌐 Navigateur"]
-        SPA["SPA React + TypeScript<br/>Redux Toolkit · i18next<br/>Chart.js · SVG · react-pdf"]
+        SPA["SPA React + TypeScript<br/>Redux Toolkit · i18next<br/>Chart.js · SVG"]
     end
 
     subgraph Edge["Cloudflare Workers"]
@@ -84,7 +81,7 @@ flowchart LR
     subgraph Railway["Railway (Docker)"]
         API["API Symfony 6<br/>+ API Platform 3"]
         DB[("MySQL")]
-        Files["Stockage fichiers<br/>(images, PDF custom)"]
+        Files["Stockage fichiers<br/>(images)"]
     end
 
     Mail["📧 Service mail<br/>(confirmations, notifications)"]
@@ -116,7 +113,7 @@ flowchart TB
         R["Ressources API<br/>(entités exposées + filtres)"]
         ST["State Providers / Processors<br/>(logique avant/après persistance)"]
         V["Validators<br/>(règles métier)"]
-        SV["Services<br/>(mail, PDF, upload, slug)"]
+        SV["Services<br/>(mail, upload, slug)"]
         E["Entités Doctrine"]
         R --> ST --> V --> E
         ST --> SV
@@ -140,7 +137,6 @@ erDiagram
     ORDER ||--o{ ORDER_ITEM : contient
     ORDER_ITEM }o--|| BOARD : "réfère"
     ORDER_ITEM }o--|| BOARD_DIMENSION : "dans la taille"
-    USER ||--o{ MEDIA_OBJECT : "PDF custom"
 
     BOTTOM_SEGMENT {
         float start "0 → 1"
@@ -165,7 +161,6 @@ erDiagram
 | **API Platform** plutôt que des contrôleurs à la main | CRUD, pagination, filtres et documentation OpenAPI générés ; la logique spécifique est isolée dans des *State Processors/Providers*. |
 | **Champs bilingues « jumeaux »** (`description` / `descriptionPt`) | Simple à saisir pour le shaper, aucune jointure côté lecture ; le front choisit la colonne selon la langue active. |
 | **JWT dans un cookie HttpOnly** | Le token n'est jamais accessible au JavaScript (protection XSS), avec une configuration CORS/cookies cross-site maîtrisée. |
-| **Génération du PDF côté client** (`@react-pdf/renderer`) | Le client voit exactement ce qui sera envoyé ; le serveur ne fait que stocker le fichier. |
 | **SVG paramétriques** plutôt qu'images statiques | Un seul composant dessine le bottom de *n'importe quelle* planche à partir de ses données. |
 
 ---
@@ -178,14 +173,14 @@ C'est la pièce la plus technique du projet. Le dessous d'une planche est une **
 
 ```
  TAIL                                                          NOSE
-  0 %         35 %                    75 %                    100 %
-  ├────────────┼───────────────────────┼────────────────────────┤
-  │  VEE       │   DOUBLE CONCAVE      │    SINGLE CONCAVE      │
-  │ start=0.00 │ start=0.35            │ start=0.75             │
-  │ end=0.35   │ end=0.75              │ end=1.00               │
+  0 %              30 %                          77 %          100 %
+  ├─────────────────┼─────────────────────────────┼─────────────┤
+  │ DOUBLE CONCAVE  │   SINGLE CONCAVE            │  (aucune    │
+  │ start=0.00      │ start=0.30                  │   zone)     │
+  │ end=0.30        │ end=0.77                    │             │
 ```
 
-**Pourquoi des pourcentages ?** Une même description (« vee sur le premier tiers ») reste vraie quelle que soit la taille de la planche (5'8" ou 9'2"). La donnée est indépendante de l'échelle ; c'est le rendu qui convertit.
+**Pourquoi des pourcentages ?** Une même description (« double concave sur les 30 premiers % ») reste vraie quelle que soit la taille de la planche (5'8" ou 9'2"). La donnée est indépendante de l'échelle ; c'est le rendu qui convertit.
 
 #### Règles de validation (back-end)
 
@@ -209,7 +204,7 @@ Le dessin est un SVG de **680 × 340 unités**. La silhouette réelle de la plan
 Pour chaque segment :
 
 ```
-position_x_fin   = end × 680                     // ex : 0.75 × 680 = 510 unités
+position_x_fin   = end × 680                     // ex : 0.77 × 680 ≈ 524 unités
 remplissage      = silhouette réelle de la planche
                    mise à l'échelle :  scaleX = end,  scaleY = intensité du type
 dégradé          = opaque côté tail → 70 % d'opacité en fin de segment
@@ -228,7 +223,7 @@ flowchart LR
 - **Chaque type a sa géométrie** : bandes symétriques pour un *double channel*, forme épousant la silhouette pour un *single concave*, etc.
 - **Plusieurs schémas sur la même page** (modale de comparaison) : chaque instance génère des identifiants SVG uniques pour éviter que le masque d'une planche « fuie » sur l'autre.
 
-> 📸 **[IMAGE À AJOUTER]** — `docs/images/bottom-schema.png` : le schéma du bottom d'une planche avec plusieurs segments et leurs légendes.
+![Schéma du bottom : double concave (0-30 %) puis single concave (30-77 %)](docs/images/bottom-schema.png)
 
 ### 3.2 Les jauges de forme : une échelle à 3 niveaux
 
@@ -242,7 +237,11 @@ Les caractéristiques de forme (rails, nose, tail, rocker d'entrée/sortie) sont
 
 Le même composant générique sert pour toutes les caractéristiques : seuls le titre et les libellés changent.
 
+![Jauges de forme : rails, nose, tail, rocker d'entrée et de sortie](docs/images/shape-gauges.png)
+
 Le **rocker** (courbure) est, lui, dessiné comme un profil : la valeur détermine la hauteur de relevé du nose/tail, et le style *staged* ajoute un plat central à la courbe.
+
+![Profil de rocker : relevé « Medium » au tail (exit) et au nose (entry)](docs/images/rocker-profile.png)
 
 ### 3.3 Le radar de performances
 
@@ -265,30 +264,7 @@ flowchart LR
 
 Chaque modèle se décline en plusieurs tailles (`BoardDimension`), dont une marquée **standard** — sélectionnée par défaut et servant de référence au prix affiché. Une infobulle explique à quelle taille correspond le prix et propose soit de choisir cette taille, soit de faire une demande d'information pour une autre.
 
-### 3.6 Le configurateur sur-mesure (« Custom shape »)
-
-```mermaid
-flowchart LR
-    S1["1. Coordonnées"] --> S2["2. Dimensions"]
-    S2 --> S3["3. Nose"] --> S4["4. Tail"]
-    S4 --> S5["5. Bottom nose"] --> S6["6. Bottom milieu"]
-    S6 --> S7["7. Bottom avant ailerons"] --> S8["8. Bottom après ailerons"]
-    S8 --> S9["9. Rails"] --> S10["10. Commentaires"]
-    S10 --> S11["11. Validation"]
-    S11 --> PDF["📄 PDF généré<br/>dans le navigateur"]
-    PDF --> API["Upload API<br/>(lié au compte)"]
-    API --> M["📧 Shaper notifié"]
-    API --> H["Historique<br/>« Mes formulaires »"]
-```
-
-- Chaque étape propose des **choix illustrés** (pictogramme de chaque forme de nose, tail, bottom…), validés par `react-hook-form`.
-- L'état complet est centralisé dans **Redux** : on peut revenir en arrière sans rien perdre.
-- Le PDF final reprend toutes les réponses **avec les illustrations**, dans un format identique pour chaque commande : le shaper reçoit une fiche de production exploitable directement.
-- Réservé aux utilisateurs connectés ; chaque client retrouve l'historique de ses demandes.
-
-> 📸 **[GIF À AJOUTER]** — `docs/images/custom-form.gif` : parcours du configurateur, de l'étape 1 jusqu'au PDF généré.
-
-### 3.7 Tunnel de commande
+### 3.6 Tunnel de commande
 
 ```mermaid
 sequenceDiagram
@@ -311,9 +287,28 @@ sequenceDiagram
 
 Le **prix unitaire est figé** dans la ligne de commande au moment de l'achat : une modification ultérieure du catalogue ne change pas les commandes passées. La date d'acceptation des CGV est horodatée.
 
+### 3.7 Back-office : contenus et activation des fonctionnalités
+
+Le shaper administre le site depuis un **back-office** sans intervention technique :
+
+- **Catalogue** : planches, déclinaisons de dimensions, segments du bottom, jauges, notes de performance — avec les règles de validation décrites plus haut.
+- **Page d'accueil** : sections configurables (contenus, visuels, ordre d'affichage).
+- **Interrupteurs de fonctionnalités (*enablers*)** : certaines fonctionnalités du site peuvent être activées ou désactivées à chaud. Les réglages sont stockés en base et exposés par l'API ; le front les lit au chargement et adapte l'interface.
+
+```mermaid
+flowchart LR
+    BO["Back-office<br/>(shaper)"] -- "active / désactive" --> DB[("Réglages<br/>en base")]
+    DB --> API["API"]
+    API -- "lus au chargement" --> SPA["Front React"]
+    SPA --> UI["Interface adaptée<br/>(ex. bandeau « Online sale is<br/>not available for the moment »)"]
+```
+
+Exemple : quand la **vente en ligne** est désactivée, un bandeau informe les visiteurs (visible sur la capture en haut de page) ; le shaper la réactive d'un clic, sans redéploiement.
+
 ---
 
-## 4. Le visuel — la fonctionnalité en action
+<!-- SECTION 4 MASQUÉE TEMPORAIREMENT
+## Le visuel — la fonctionnalité en action
 
 > 📸 Toutes les images ci-dessous sont à placer dans `docs/images/`. Remplacer chaque bloc « À AJOUTER » par la balise image correspondante (ex. `![Fiche planche](docs/images/board-detail.png)`).
 
@@ -331,12 +326,6 @@ Le **prix unitaire est figé** dans la ligne de commande au moment de l'achat : 
 
 > 📸 **[GIF À AJOUTER]** — `docs/images/compare.gif` : ouverture de la modale de comparaison et navigation côte à côte.
 
-### Configurateur sur-mesure
-
-> 📸 **[GIF À AJOUTER]** — `docs/images/custom-form.gif` : (voir §3.6).
-
-> 📸 **[IMAGE À AJOUTER]** — `docs/images/custom-pdf.png` : aperçu du PDF généré.
-
 ### Bilingue, thème sombre & mobile
 
 > 📸 **[IMAGE À AJOUTER]** — `docs/images/dark-mode.png` : la même page en thème clair / sombre côte à côte.
@@ -346,8 +335,9 @@ Le **prix unitaire est figé** dans la ligne de commande au moment de l'achat : 
 > 💡 Astuce GIF : [ScreenToGif](https://www.screentogif.com/) (Windows) — viser < 10 Mo et ~800 px de large pour un affichage fluide sur GitHub.
 
 ---
+FIN SECTION 4 -->
 
-## 5. Qualité, sécurité & production
+## 4. Qualité, sécurité & production
 
 **Sécurité**
 - Authentification **JWT en cookie HttpOnly**, CORS restreint au domaine du front.
@@ -360,7 +350,7 @@ Le **prix unitaire est figé** dans la ligne de commande au moment de l'achat : 
 **Expérience utilisateur**
 - Interface **bilingue EN / PT** (react-i18next + contenus bilingues en base).
 - **Thème clair / sombre**, responsive mobile → desktop.
-- Contenu de la page d'accueil **éditable par le shaper** (sections configurables depuis le back-office).
+- Contenus de la page d'accueil et fonctionnalités du site **pilotables depuis le back-office** (voir §3.7).
 - URLs lisibles (slugs générés automatiquement pour chaque planche).
 
 **Production**
@@ -371,12 +361,12 @@ Le **prix unitaire est figé** dans la ligne de commande au moment de l'achat : 
 
 ---
 
-## 6. Stack technique
+## 5. Stack technique
 
 | Côté | Technologies |
 |---|---|
-| **Front** | React 18, TypeScript, Vite, Redux Toolkit, React Router 6, react-hook-form, i18next, Chart.js, SVG, @react-pdf/renderer, Leaflet, Bootstrap + Tailwind + SCSS |
-| **Back** | PHP 8.1, Symfony 6.2, API Platform 3, Doctrine ORM, LexikJWT, Symfony Mailer, Dompdf |
+| **Front** | React 18, TypeScript, Vite, Redux Toolkit, React Router 6, react-hook-form, i18next, Chart.js, SVG, Leaflet, Bootstrap + Tailwind + SCSS |
+| **Back** | PHP 8.1, Symfony 6.2, API Platform 3, Doctrine ORM, LexikJWT, Symfony Mailer |
 | **Données** | MySQL |
 | **Infra** | Docker, Railway, Cloudflare Workers, Cloudflare Turnstile |
 
@@ -384,6 +374,6 @@ Le **prix unitaire est figé** dans la ligne de commande au moment de l'achat : 
 
 <div align="center">
 
-**Démo** : _[lien à ajouter une fois le nom de domaine en place]_ · **Contact** : _[votre LinkedIn / e-mail]_
+**Démo** : [ftsurfboards.com](https://ftsurfboards.com/)
 
 </div>
